@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AttnFS: Reducing Recomputation in Streaming Code Reading</title>
+  <meta name="description" content="AttnFS chooses where to shorten a growing code prompt so that a decoder can reuse more of its cached prefix. Explore the mechanism and three issue samples.">
+  <meta property="og:title" content="AttnFS: Reducing Recomputation in Streaming Code Reading">
+  <meta property="og:description" content="See how the location of an edit changes the cost of reading the next source page.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="mark.svg" type="image/svg+xml">
+  <link rel="preload" href="DMSans.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="index.css">
+  <script src="index.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#method">Skip to method</a>
+<nav aria-label="Main navigation">
+  <a class="wordmark" href="#top"><img src="mark.svg" alt="" width="32" height="32">AttnFS</a>
+  <a href="#method">Method</a><a href="#results">Results</a><a href="#example">Example</a>
+</nav>
+<main id="top">
+  <section class="hero" aria-labelledby="heading">
+    <div class="hero-body container has-text-centered">
+      <h1 class="title publication-title" id="heading"><span>AttnFS:</span> Reducing Recomputation<br> in Streaming Code Reading</h1>
+      <p class="publication-authors">Keep more of the cached prefix by choosing where to shorten the prompt.</p>
+      <div class="publication-links">
+        <a class="button is-rounded is-dark" href="https://github.com/lvdousha26/AttnFS">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7.5 6-6 6 6 6m9-12 6 6-6 6M14 3l-4 18"/></svg>Code</a>
+        <a class="button is-rounded is-dark" href="#results">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M8 16v-5m5 5V5m5 11V8"/></svg>Results</a>
+        <a class="button is-rounded is-dark" href="https://github.com/lvdousha26/AttnFS/blob/main/examples/read6.py">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m6 9 3 3-3 3m7 0h4"/></svg>CPU example</a>
+      </div>
+    </div>
+  </section>
+
+  <figure class="hero teaser container">
+    <div class="canvas">
+      <div class="fig-head">
+        <h2>Same space freed, different work</h2>
+        <ul class="legend"><li>Reused</li><li>Shortened</li><li>Rebuilt</li></ul>
+      </div>
+      <p class="hint" id="hint">Select a source page to shorten it from 1,024 to 256 tokens.</p>
+      <div class="diagram" aria-label="Illustrative prefix cache">
+        <div class="row">
+          <strong>Cached pages</strong>
+          <div class="strip source" role="group" aria-label="Page to shorten" aria-describedby="hint">
+            <button type="button" aria-label="Shorten page A" aria-pressed="false"><b>A</b><i></i></button>
+            <button type="button" aria-label="Shorten page B" aria-pressed="false"><b>B</b><i></i></button>
+            <button type="button" aria-label="Shorten page C" aria-pressed="false"><b>C</b><i></i></button>
+            <button type="button" aria-label="Shorten page D" aria-pressed="false"><b>D</b><i></i></button>
+            <button type="button" aria-label="Shorten page E" aria-pressed="true"><b>E</b><i></i></button>
+            <button type="button" aria-label="Shorten page F" aria-pressed="false"><b>F</b><i></i></button>
+          </div>
+          <span class="count">6,144 <small>tokens</small></span>
+        </div>
+        <div class="row">
+          <strong>Edit B</strong>
+          <div class="strip example" aria-label="Page A reused, B shortened, C through F rebuilt">
+            <span>A</span><span class="stub">B</span><span class="redo">C</span><span class="redo">D</span><span class="redo">E</span><span class="redo">F</span>
+          </div>
+          <span class="count">4,352 <small>to rebuild</small></span>
+        </div>
+        <div class="row" id="trial">
+          <strong>Edit E</strong>
+          <div class="strip example" aria-hidden="true">
+            <span>A</span><span>B</span><span>C</span><span>D</span><span class="stub">E</span><span class="redo">F</span>
+          </div>
+          <span class="count"><b>1,280</b> <small>to rebuild</small></span>
+        </div>
+      </div>
+      <div class="comparison" aria-live="polite">Editing E instead of B saves <strong>3,072</strong> tokens of recomputation.</div>
+    </div>
+    <figcaption>Illustrative example. Both edits free 768 tokens. The decoder reuses only the tokens before the first change. Counts exclude new input and generation.</figcaption>
+  </figure>
+
+  <section id="method" class="section prose">
+    <h2 class="title">Abstract</h2>
+    <p>When a code assistant reads files in sequence, each new page extends its prompt. Eventually it must make room. Replacing an early page with a short excerpt can invalidate the cached key–value states for every page that follows, even when those pages have not changed.</p>
+    <p>AttnFS uses dynamic programming to choose a set of pages that frees enough space while accounting for the work shared by all edits. It checks whether shortening one more page inside the affected suffix would reduce the rebuild cost. It then fits selected source lines into the remaining budget and re-encodes the result to verify the limits.</p>
+    <p>On the original 40 issue streams, AttnFS processed <strong>31.39% fewer tokens overall</strong> and rebuilt <strong>92.06% fewer old tokens</strong> than online BM25. Two further samples showed similar reductions in computation, with mixed results for file localization. The optional tail edit did not trigger in these runs.</p>
+  </section>
+
+  <section id="results" class="section results">
+    <div class="container">
+      <h2 class="title">Streaming code reading</h2>
+      <p class="intro">We replayed source pages from the <a href="https://huggingface.co/datasets/princeton-nlp/SWE-bench_Lite_bm25_27K/tree/19519c4a85faf070faaa7055026de59c6c3454d1">SWE-bench Lite BM25 27K retrieval set</a>. Each method read the same stream, then chose one candidate file with a fresh cache.</p>
+      <fieldset>
+        <legend>Choose an issue sample</legend>
+        <label><input type="radio" name="sample" value="0" checked><span>Original</span></label>
+        <label><input type="radio" name="sample" value="1"><span>Seed 1</span></label>
+        <label><input type="radio" name="sample" value="2"><span>Seed 2</span></label>
+      </fieldset>
+      <div class="chart" aria-live="polite" aria-atomic="true">
+        <div class="chart-key"><strong>Total tokens processed</strong><span>Reduction vs. online BM25</span></div>
+        <div class="bar our"><b>AttnFS</b><div><i style="width:68.61%"></i></div><strong>1,370,815</strong></div>
+        <div class="bar"><b>Online BM25</b><div><i></i></div><strong>1,997,983</strong></div>
+        <div class="delta">31.39% fewer tokens</div>
+        <table>
+          <caption>Measurements for each 40-issue sample</caption>
+          <thead><tr><th scope="col">Metric</th><th scope="col">AttnFS</th><th scope="col">Online BM25</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Old tokens rebuilt</th><td>44,393</td><td>558,917</td></tr>
+            <tr><th scope="row">Mean read TTFT</th><td>279 ms</td><td>492 ms</td></tr>
+            <tr><th scope="row">Correct file choices</th><td>18 / 40</td><td>17 / 40</td></tr>
+            <tr><th scope="row">Old lines on intact pages</th><td>21 / 43</td><td>43 / 43</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="notes">
+        <p><strong>Setup.</strong> Qwen2.5-Coder-7B-Instruct, FP16, one RTX 5090, 16,384-token limit. Total work counts prompt and generated tokens minus prefix hits across all reads and the final answer. TTFT is time to first token per read. Line coverage counts reachable changed lines on intact pages, excluding excerpts.</p>
+        <p><strong>What changes across samples?</strong> The seeds change issue selection within ten repositories. Greedy decoding stays fixed. The three samples cover 72 distinct issues. Relative to online BM25, AttnFS got one more file right on the original sample, one fewer on seed 1 and the same number on seed 2. Seed 1 therefore missed the requirement to maintain accuracy while reducing computation. We measured file localization only.</p>
+        <a href="results.csv" download>Download aggregate results for all five streaming methods (CSV) ↓</a>
+      </div>
+    </div>
+  </section>
+
+  <section id="example" class="section prose">
+    <h2 class="title">Replay a decision on CPU</h2>
+    <p>The <a href="https://github.com/lvdousha26/AttnFS/blob/main/examples/read6.json">sixth-read example</a> needs to free 2,793 tokens. The last eligible page can release only 2,618. Try the example to see how AttnFS chooses an earlier page and divides the excerpt budget.</p>
+    <pre><code>git clone https://github.com/lvdousha26/AttnFS.git
+cd AttnFS
+python -m pip install -r requirements.txt
+python -m examples.read6</code></pre>
+    <p>Use Python 3.10+ in a fresh virtual environment. This offline replay covers the selection and allocation steps. It requires no model weights and does not measure latency.</p>
+  </section>
+</main>
+<footer class="footer">
+  <p>Adapted from the <a href="https://nerfies.github.io/">Nerfies project page</a> by Keunhong Park and collaborators. We replaced the media, text and styles and added interactive examples.</p>
+  <p><a href="https://github.com/lvdousha26/AttnFS/tree/gh-pages">Website source</a> under <a rel="license" href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a> · <a href="https://github.com/lvdousha26/AttnFS">AttnFS code</a> under MIT · <a href="OFL.txt">DM Sans license</a></p>
+</footer>
+</body>
+</html>

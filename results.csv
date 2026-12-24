@@ -1,0 +1,16 @@
+sample,method,total_tokens,rebuilt_tokens,mean_read_ttft_ms,correct,issues,reachable_issues,intact_old_lines,reachable_old_lines
+Original,AttnFS,1370815,44393,278.65,18,40,19,21,43
+Original,Online BM25,1997983,558917,492.223,17,40,19,43,43
+Original,Five-page masking,2893438,1615789,836.79,16,40,19,21,43
+Original,LazySweep page adaptation,1993115,610575,490.326,14,40,19,27,43
+Original,GDSF,1714679,374988,394.275,15,40,19,19,43
+Seed 1,AttnFS,1373850,43528,299.187,15,40,19,29,39
+Seed 1,Online BM25,2068923,632481,541.068,16,40,19,39,39
+Seed 1,Five-page masking,2874787,1597533,874.358,14,40,19,14,39
+Seed 1,LazySweep page adaptation,1992863,619855,507.238,12,40,19,26,39
+Seed 1,GDSF,1743489,402047,408.805,13,40,19,27,39
+Seed 2,AttnFS,1376183,43125,280.879,15,40,17,22,30
+Seed 2,Online BM25,1978233,542913,491.794,15,40,17,30,30
+Seed 2,Five-page masking,2873904,1597689,854.746,13,40,17,9,30
+Seed 2,LazySweep page adaptation,1987160,610653,530.554,12,40,17,15,30
+Seed 2,GDSF,1728725,392859,428.027,14,40,17,15,30
