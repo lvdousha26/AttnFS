@@ -23,7 +23,7 @@
   <section class="hero" aria-labelledby="heading">
     <div class="hero-body container has-text-centered">
       <h1 class="title publication-title" id="heading"><span>AttnFS:</span> Reducing Recomputation<br> in Streaming Code Reading</h1>
-      <p class="publication-authors">Keep more of the cached prefix by choosing where to shorten the prompt.</p>
+      <p class="publication-authors">AttnFS cuts the cost of reading code by preserving work the decoder has already done.</p>
       <div class="publication-links">
         <a class="button is-rounded is-dark" href="https://github.com/lvdousha26/AttnFS">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7.5 6-6 6 6 6m9-12 6 6-6 6M14 3l-4 18"/></svg>Code</a>
@@ -77,9 +77,10 @@
 
   <section id="method" class="section prose">
     <h2 class="title">Abstract</h2>
-    <p>When a code assistant reads files in sequence, each new page extends its prompt. Eventually it must make room. Replacing an early page with a short excerpt can invalidate the cached key–value states for every page that follows, even when those pages have not changed.</p>
-    <p>AttnFS uses dynamic programming to choose a set of pages that frees enough space while accounting for the work shared by all edits. It checks whether shortening one more page inside the affected suffix would reduce the rebuild cost. It then fits selected source lines into the remaining budget and re-encodes the result to verify the limits.</p>
-    <p>On the original 40 issue streams, AttnFS processed <strong>31.39% fewer tokens overall</strong> and rebuilt <strong>92.06% fewer old tokens</strong> than online BM25. Two further samples showed similar reductions in computation, with mixed results for file localization. The optional tail edit did not trigger in these runs.</p>
+    <p><strong>Shortening a prompt can make the next read more expensive.</strong> With exact-prefix caching, the decoder can reuse states only for tokens before the first change. In the example above, shortening page E instead of page B frees exactly the same space and saves 3,072 tokens of recomputation.</p>
+    <p>AttnFS chooses which pages to shorten together so the decoder can reuse the longest feasible prefix of unchanged pages. We prove that, under a local token cost model, every optimal set of necessary edits starts at the latest page that still allows the assistant to free enough space.</p>
+    <p>Across 40 issue streams from ten repositories, AttnFS rebuilt <strong>92.06% fewer old tokens</strong> and processed <strong>31.39% fewer tokens overall</strong> than online BM25. Avoiding recomputation accounted for 82.04% of the savings. The benefit was especially clear on slow reads. The 95th percentile of time to first token fell from <strong>1,696 to 377 ms</strong>.</p>
+    <p>On two further samples, AttnFS processed 33.60% and 30.43% fewer tokens than online BM25. It located one fewer file correctly on the first sample and matched BM25 on the second. The computational savings held across all three samples.</p>
   </section>
 
   <section id="results" class="section results">
