@@ -1,0 +1,93 @@
+# AttnFS default configuration.
+# Every value here is hot-swappable from the CLI (see attnfs/utils/config.py).
+
+runtime:
+  seed: 0
+  outputs_dir: outputs
+  experiment_prefix: run
+
+context:
+  # Hard active-context budget (tokens) for the whole prompt (Old Gen + Eden).
+  budget: 16384
+  # GDSF fires only above B_high, and evicts just enough to fall back under
+  # B_low. Keeping the (B_low, B_high) band narrow matters: every eviction
+  # invalidates the KV blocks after the first mutated page, so many small
+  # evictions early in the sequence are much cheaper than one big one late.
+  b_high: 14000
+  b_low: 12000
+  # Pointer page is promoted to Summary/Raw once last_step_attn crosses this.
+  promo_threshold: 0.02
+  # Fraction of the prompt that is treated as an immutable prefix (Old Gen).
+  # 0.0  -> pure GDSF over the whole Eden (max eviction freedom, lower KV reuse)
+  # 0.85 -> guarantees >=85% prefix KV reuse, evictions restricted to the tail.
+  # This is the default: 0.0 is "pure GDSF" and measures ~0.65 prefix reuse,
+  # because an eviction in the middle of Eden invalidates everything after it.
+  prefix_anchor: 0.85
+  # "global": GDSF may evict anywhere (prefix_anchor still respected if > 0).
+  # "tail":   GDSF only considers the region beyond prefix_anchor.
+  eviction_scope: global
+
+attention:
+  # Last K decoder layers are used as the MMU "accessed bit".
+  k_layers: 4
+  # First S tokens are attention sinks and are masked out.
+  sink_tokens: 4
+  # Per-page top drift tokens kept for zero-turn prefetching.
+  drift_top_k: 3
+  # Credits below this are treated as noise (not counted as a hit).
+  credit_epsilon: 1.0e-6
+
+gdsf:
+  # Token-length penalty exponent.
+  gamma: 0.8
+  # Temporal decay applied to accumulated attention credit per step.
+  delta: 0.92
+  # Negative feedback multiplier for pages that led to a failed tool call.
+  invalid_multiplier: 0.1
+  # Optional frequency boost on top of the decayed credit sum (0 disables,
+  # keeping the priority exactly the spec formula).
+  freq_weight: 0.0
+
+linucb:
+  # d = 6 features: exact, bm25, ast/link proximity, recency, co-occurrence, inv-length
+  d: 6
+  beta: 0.6
+  lam: 1.0
+  # Reward shaping: raw attention credit is tiny, so it is scaled before update.
+  reward_scale: 200.0
+  # Forgetting factor on (M, b). Without it a ranker that saw ten debugging
+  # steps never pivots to summarisation steps.
+  decay: 0.93
+  # Subtract the step's mean attention before updating (bandit baseline).
+  center: true
+
+retrieval:
+  # null -> auto-detect `rg` on PATH, else fall back to the pure-python scanner.
+  rg_path: null
+  max_matches: 40
+  context_lines: 0
+  timeout_s: 20.0
+  # Mipmap budgets (tokens) per resolution.
+  pointer_tokens: 15
+  summary_tokens: 100
+  raw_tokens_max: 4000
+  exclude_dirs: [".git", "node_modules", "__pycache__", ".venv", "venv", "dist", "build", ".mypy_cache"]
+
+prefetch:
+  enabled: true
+  # Minimum attention credit a page must carry before its drift tokens are trusted.
+  min_credit: 0.001
+  max_keywords: 6
+  max_pages: 8
+  # Lexical co-occurrence expansion.
+  cooc_top_k: 3
+  # Background prefetch concurrency.
+  max_concurrency: 4
+
+self_org:
+  enabled: true
+  # Token budget of the "hot" region promoted to the static prefix on boot.
+  hot_budget: 1500
+  # A section with hits == 0 across this many sessions is archived.
+  cold_sessions: 3
+  metadata_key: attnfs

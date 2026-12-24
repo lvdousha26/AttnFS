@@ -1,0 +1,15 @@
+/outputs/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+.env
+.env.*
+*.pem
+*.key
+*.safetensors
+*.bin
+*.pt
+*.pth
+/cache/
